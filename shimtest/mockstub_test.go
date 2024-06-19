@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/hyperledger/fabric-chaincode-go/shim"
-	"github.com/hyperledger/fabric-chaincode-go/shimtest/mock"
+	"gitlab.nesad.fit.vutbr.cz/tenacity/shimtest/shimtest/mock"
 	"github.com/stretchr/testify/assert"
 )
 
