@@ -64,6 +64,8 @@ type MockStub struct {
 
 	PvtState map[string]map[string][]byte
 
+	PvtKeys map[string]*list.List
+
 	// stores per-key endorsement policy, first map index is the collection, second map index is the key
 	EndorsementPolicies map[string]map[string][]byte
 
@@ -196,6 +198,37 @@ func (stub *MockStub) PutPrivateData(collection string, key string, value []byte
 		m, in = stub.PvtState[collection]
 	}
 
+
+	if stub.PvtKeys[collection] == nil {
+		stub.PvtKeys[collection] = list.New()
+	}
+	keys := stub.PvtKeys[collection]
+
+	// insert key into ordered list of keys
+	for elem := keys.Front(); elem != nil; elem = elem.Next() {
+		elemValue := elem.Value.(string)
+		comp := strings.Compare(key, elemValue)
+		if comp < 0 {
+			// key < elem, insert it before elem
+			keys.InsertBefore(key, elem)
+			break
+		} else if comp == 0 {
+			// keys exists, no need to change
+			break
+		} else { // comp > 0
+			// key > elem, keep looking unless this is the end of the list
+			if elem.Next() == nil {
+				keys.PushBack(key)
+				break
+			}
+		}
+	}
+
+	// special case for empty Keys list
+	if keys.Len() == 0 {
+		keys.PushFront(key)
+	}
+
 	m[key] = value
 
 	return nil
@@ -203,17 +236,40 @@ func (stub *MockStub) PutPrivateData(collection string, key string, value []byte
 
 // DelPrivateData ...
 func (stub *MockStub) DelPrivateData(collection string, key string) error {
-	return errors.New("Not Implemented")
+	m, in := stub.PvtState[collection]
+	
+	if !in {
+		return nil
+	}
+	
+	_, in = m[key]
+	if !in {
+		return nil
+	}
+	
+	delete(m, key)
+
+	keys := stub.PvtKeys[collection]
+	for elem := keys.Front(); elem != nil; elem = elem.Next() {
+		if strings.Compare(key, elem.Value.(string)) == 0 {
+			keys.Remove(elem)
+		}
+	}
+
+	return nil
 }
 
 // PurgePrivateData ...
 func (stub *MockStub) PurgePrivateData(collection string, key string) error {
-	return errors.New("Not Implemented")
+	return stub.DelPrivateData(collection, key)
 }
 
 // GetPrivateDataByRange ...
 func (stub *MockStub) GetPrivateDataByRange(collection, startKey, endKey string) (shim.StateQueryIteratorInterface, error) {
-	return nil, errors.New("Not Implemented")
+	if err := validateSimpleKeys(startKey, endKey); err != nil {
+		return nil, err
+	}
+	return NewMockPrivateDataRangeQueryIterator(stub, collection, startKey, endKey), nil
 }
 
 // GetPrivateDataByPartialCompositeKey ...
@@ -509,6 +565,7 @@ func NewMockStub(name string, cc shim.Chaincode) *MockStub {
 	s.cc = cc
 	s.State = make(map[string][]byte)
 	s.PvtState = make(map[string]map[string][]byte)
+	s.PvtKeys = make(map[string]*list.List)
 	s.EndorsementPolicies = make(map[string]map[string][]byte)
 	s.Invokables = make(map[string]*MockStub)
 	s.Keys = list.New()
@@ -611,6 +668,104 @@ func NewMockStateRangeQueryIterator(stub *MockStub, startKey string, endKey stri
 	iter.StartKey = startKey
 	iter.EndKey = endKey
 	iter.Current = stub.Keys.Front()
+	return iter
+}
+
+/*****************************
+ Private Data Range Query Iterator
+*****************************/
+
+// MockStateRangeQueryIterator ...
+type MockPrivateDataRangeQueryIterator struct {
+	Closed   bool
+	Stub     *MockStub
+	Collection string
+	StartKey string
+	EndKey   string
+	Current  *list.Element
+}
+
+// HasNext returns true if the range query iterator contains additional keys
+// and values.
+func (iter *MockPrivateDataRangeQueryIterator) HasNext() bool {
+	if iter.Closed {
+		// previously called Close()
+		return false
+	}
+
+	if iter.Current == nil {
+		return false
+	}
+
+	current := iter.Current
+	for current != nil {
+		// if this is an open-ended query for all keys, return true
+		if iter.StartKey == "" && iter.EndKey == "" {
+			return true
+		}
+		comp1 := strings.Compare(current.Value.(string), iter.StartKey)
+		comp2 := strings.Compare(current.Value.(string), iter.EndKey)
+		if comp1 >= 0 {
+			if comp2 < 0 {
+				return true
+			}
+			return false
+		}
+		current = current.Next()
+	}
+	return false
+}
+
+// Next returns the next key and value in the range query iterator.
+func (iter *MockPrivateDataRangeQueryIterator) Next() (*queryresult.KV, error) {
+	if iter.Closed == true {
+		err := errors.New("MockPrivateDataRangeQueryIterator.Next() called after Close()")
+		return nil, err
+	}
+
+	if iter.HasNext() == false {
+		err := errors.New("MockPrivateDataRangeQueryIterator.Next() called when it does not HaveNext()")
+		return nil, err
+	}
+
+	for iter.Current != nil {
+		comp1 := strings.Compare(iter.Current.Value.(string), iter.StartKey)
+		comp2 := strings.Compare(iter.Current.Value.(string), iter.EndKey)
+		// compare to start and end keys. or, if this is an open-ended query for
+		// all keys, it should always return the key and value
+		if (comp1 >= 0 && comp2 < 0) || (iter.StartKey == "" && iter.EndKey == "") {
+			key := iter.Current.Value.(string)
+			value, err := iter.Stub.GetPrivateData(iter.Collection, key)
+			iter.Current = iter.Current.Next()
+			return &queryresult.KV{Key: key, Value: value}, err
+		}
+		iter.Current = iter.Current.Next()
+	}
+	err := errors.New("MockPrivateDataRangeQueryIterator.Next() went past end of range")
+	return nil, err
+}
+
+// Close closes the range query iterator. This should be called when done
+// reading from the iterator to free up resources.
+func (iter *MockPrivateDataRangeQueryIterator) Close() error {
+	if iter.Closed == true {
+		err := errors.New("MockPrivateDataRangeQueryIterator.Close() called after Close()")
+		return err
+	}
+
+	iter.Closed = true
+	return nil
+}
+
+// NewMockStateRangeQueryIterator ...
+func NewMockPrivateDataRangeQueryIterator(stub *MockStub, collection string, startKey string, endKey string) *MockPrivateDataRangeQueryIterator {
+	iter := new(MockPrivateDataRangeQueryIterator)
+	iter.Closed = false
+	iter.Stub = stub
+	iter.Collection = collection
+	iter.StartKey = startKey
+	iter.EndKey = endKey
+	iter.Current = stub.PvtKeys[iter.Collection].Front()
 	return iter
 }
 
