@@ -3,7 +3,6 @@
 
 // Package shimtest provides a mock of the ChaincodeStubInterface for
 // unit testing chaincode.
-//
 package shimtest
 
 import (
@@ -198,7 +197,6 @@ func (stub *MockStub) PutPrivateData(collection string, key string, value []byte
 		m, in = stub.PvtState[collection]
 	}
 
-
 	if stub.PvtKeys[collection] == nil {
 		stub.PvtKeys[collection] = list.New()
 	}
@@ -237,16 +235,16 @@ func (stub *MockStub) PutPrivateData(collection string, key string, value []byte
 // DelPrivateData ...
 func (stub *MockStub) DelPrivateData(collection string, key string) error {
 	m, in := stub.PvtState[collection]
-	
+
 	if !in {
 		return nil
 	}
-	
+
 	_, in = m[key]
 	if !in {
 		return nil
 	}
-	
+
 	delete(m, key)
 
 	keys := stub.PvtKeys[collection]
@@ -677,12 +675,12 @@ func NewMockStateRangeQueryIterator(stub *MockStub, startKey string, endKey stri
 
 // MockStateRangeQueryIterator ...
 type MockPrivateDataRangeQueryIterator struct {
-	Closed   bool
-	Stub     *MockStub
+	Closed     bool
+	Stub       *MockStub
 	Collection string
-	StartKey string
-	EndKey   string
-	Current  *list.Element
+	StartKey   string
+	EndKey     string
+	Current    *list.Element
 }
 
 // HasNext returns true if the range query iterator contains additional keys
