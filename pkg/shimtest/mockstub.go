@@ -191,15 +191,9 @@ func (stub *MockStub) GetPrivateDataHash(collection, key string) ([]byte, error)
 
 // PutPrivateData ...
 func (stub *MockStub) PutPrivateData(collection string, key string, value []byte) error {
-	m, in := stub.PvtState[collection]
-	if !in {
-		stub.PvtState[collection] = make(map[string][]byte)
-		m, in = stub.PvtState[collection]
-	}
+	ensureCollection(stub, collection)
 
-	if stub.PvtKeys[collection] == nil {
-		stub.PvtKeys[collection] = list.New()
-	}
+	m, _ := stub.PvtState[collection]
 	keys := stub.PvtKeys[collection]
 
 	// insert key into ordered list of keys
@@ -267,6 +261,11 @@ func (stub *MockStub) GetPrivateDataByRange(collection, startKey, endKey string)
 	if err := validateSimpleKeys(startKey, endKey); err != nil {
 		return nil, err
 	}
+
+	if strings.HasPrefix(collection, "_implicit_org_") {
+		ensureCollection(stub, collection)
+	}
+
 	return NewMockPrivateDataRangeQueryIterator(stub, collection, startKey, endKey), nil
 }
 
@@ -783,4 +782,15 @@ func getFuncArgs(bytes [][]byte) (string, []string) {
 		args[i-1] = string(bytes[i])
 	}
 	return function, args
+}
+
+func ensureCollection(stub *MockStub, collection string) {
+	_, in := stub.PvtState[collection]
+	if !in {
+		stub.PvtState[collection] = make(map[string][]byte)
+	}
+
+	if stub.PvtKeys[collection] == nil {
+		stub.PvtKeys[collection] = list.New()
+	}
 }
