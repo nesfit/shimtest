@@ -271,7 +271,16 @@ func (stub *MockStub) GetPrivateDataByRange(collection, startKey, endKey string)
 
 // GetPrivateDataByPartialCompositeKey ...
 func (stub *MockStub) GetPrivateDataByPartialCompositeKey(collection, objectType string, attributes []string) (shim.StateQueryIteratorInterface, error) {
-	return nil, errors.New("Not Implemented")
+	partialCompositeKey, err := stub.CreateCompositeKey(objectType, attributes)
+	if err != nil {
+		return nil, err
+	}
+
+	if strings.HasPrefix(collection, "_implicit_org_") {
+		ensureCollection(stub, collection)
+	}
+
+	return NewMockPrivateDataRangeQueryIterator(stub, collection, partialCompositeKey, partialCompositeKey+string(utf8.MaxRune)), nil
 }
 
 // GetPrivateDataQueryResult ...
