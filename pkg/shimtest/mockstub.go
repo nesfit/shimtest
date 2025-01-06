@@ -262,9 +262,7 @@ func (stub *MockStub) GetPrivateDataByRange(collection, startKey, endKey string)
 		return nil, err
 	}
 
-	if strings.HasPrefix(collection, "_implicit_org_") {
-		ensureCollection(stub, collection)
-	}
+	ensureCollection(stub, collection)
 
 	return NewMockPrivateDataRangeQueryIterator(stub, collection, startKey, endKey), nil
 }
@@ -276,9 +274,7 @@ func (stub *MockStub) GetPrivateDataByPartialCompositeKey(collection, objectType
 		return nil, err
 	}
 
-	if strings.HasPrefix(collection, "_implicit_org_") {
-		ensureCollection(stub, collection)
-	}
+	ensureCollection(stub, collection)
 
 	return NewMockPrivateDataRangeQueryIterator(stub, collection, partialCompositeKey, partialCompositeKey+string(utf8.MaxRune)), nil
 }
