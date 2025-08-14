@@ -3,7 +3,7 @@ package shimtest
 import (
 	"github.com/hyperledger/fabric-chaincode-go/pkg/cid"
 	"github.com/hyperledger/fabric-chaincode-go/shim"
-	"gitlab.nesad.fit.vutbr.cz/tenacity/shimtest/pkg/shimtest/mock"
+	"github.com/nesfit/shimtest/pkg/shimtest/mock"
 )
 
 type MockTransactionContext struct {

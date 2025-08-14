@@ -11,7 +11,7 @@ import (
 
 	"github.com/hyperledger/fabric-chaincode-go/shim"
 	"github.com/stretchr/testify/assert"
-	"gitlab.nesad.fit.vutbr.cz/tenacity/shimtest/pkg/shimtest/mock"
+	"github.com/nesfit/shimtest/pkg/shimtest/mock"
 )
 
 //go:generate counterfeiter -o mock/chaincode.go --fake-name Chaincode . chaincode

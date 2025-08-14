@@ -1,4 +1,4 @@
-module gitlab.nesad.fit.vutbr.cz/tenacity/shimtest
+module github.com/nesfit/shimtest
 
 go 1.20
 
